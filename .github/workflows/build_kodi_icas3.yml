@@ -15,10 +15,10 @@ jobs:
     timeout-minutes: 350
 
     env:
-      ANDROID_SDK_ROOT: ${{ runner.temp }}/android-sdk
-      ANDROID_HOME: ${{ runner.temp }}/android-sdk
-      TARBALLS_DIR: ${{ runner.temp }}/xbmc-tarballs
-      DEPENDS_PREFIX: ${{ runner.temp }}/xbmc-depends
+      ANDROID_SDK_ROOT: /tmp/android-sdk
+      ANDROID_HOME: /tmp/android-sdk
+      TARBALLS_DIR: /tmp/xbmc-tarballs
+      DEPENDS_PREFIX: /tmp/xbmc-depends
       NDK_VERSION: "21.4.7075529"
 
     steps:
@@ -81,8 +81,8 @@ jobs:
         uses: actions/cache@v4
         with:
           path: |
-            ${{ runner.temp }}/xbmc-tarballs
-            ${{ runner.temp }}/xbmc-depends
+            /tmp/xbmc-tarballs
+            /tmp/xbmc-depends
           key: kodi-21.3-arm64-depends-${{ hashFiles('tools/depends/**') }}
 
       - name: Bootstrap & build tools/depends (aarch64-linux-android)
