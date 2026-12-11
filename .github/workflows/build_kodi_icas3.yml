@@ -83,7 +83,7 @@ jobs:
           path: |
             /tmp/xbmc-tarballs
             /tmp/xbmc-depends
-          key: kodi-21.3-arm64-depends-${{ hashFiles('tools/depends/target/*/Makefile', 'tools/depends/native/*/Makefile', 'tools/depends/configure.ac') }}
+          key: kodi-21.3-arm64-release-depends-${{ hashFiles('tools/depends/target/*/Makefile', 'tools/depends/native/*/Makefile', 'tools/depends/configure.ac') }}
 
       - name: Bootstrap & build tools/depends (aarch64-linux-android)
         run: |
@@ -95,7 +95,8 @@ jobs:
             --host=aarch64-linux-android \
             --with-sdk-path="$ANDROID_SDK_ROOT" \
             --with-ndk-path="$ANDROID_SDK_ROOT/ndk/$NDK_VERSION" \
-            --prefix="$DEPENDS_PREFIX"
+            --prefix="$DEPENDS_PREFIX" \
+            --enable-debug=no
           make -j"$(nproc)"
 
       - name: Build binary add-ons (optional)
@@ -109,7 +110,7 @@ jobs:
           cd build
           make -j"$(nproc)"
 
-      - name: Package & sign APK
+      - name: Strip native libraries & package APK
         run: |
           mkdir -p "$HOME/.android"
           if [ ! -f "$HOME/.android/debug.keystore" ]; then
@@ -117,6 +118,11 @@ jobs:
               -alias androiddebugkey -keyalg RSA -keysize 2048 -validity 10000 \
               -storepass android -keypass android \
               -dname "CN=Android Debug,O=Android,C=US"
+          fi
+
+          STRIP_BIN="$ANDROID_SDK_ROOT/ndk/$NDK_VERSION/toolchains/llvm/prebuilt/linux-x86_64/bin/aarch64-linux-android-strip"
+          if [ -x "$STRIP_BIN" ]; then
+            find build tools/android/packaging -type f -name "*.so" -exec "$STRIP_BIN" --strip-unneeded {} +
           fi
 
           cd build
