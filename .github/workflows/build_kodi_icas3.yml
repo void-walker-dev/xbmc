@@ -83,7 +83,7 @@ jobs:
           path: |
             /tmp/xbmc-tarballs
             /tmp/xbmc-depends
-          key: kodi-21.3-arm64-depends-${{ hashFiles('tools/depends/**') }}
+          key: kodi-21.3-arm64-depends-${{ hashFiles('tools/depends/target/*/Makefile', 'tools/depends/native/*/Makefile', 'tools/depends/configure.ac') }}
 
       - name: Bootstrap & build tools/depends (aarch64-linux-android)
         run: |
