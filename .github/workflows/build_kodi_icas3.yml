@@ -124,10 +124,20 @@ jobs:
           cd ..
 
           mkdir -p out_apk
-          find build -maxdepth 3 -type f -name "*.apk" -exec cp -v {} out_apk/ \;
+          find build tools/android/packaging -type f -name "*.apk" \
+            ! -path "*/intermediates/*" ! -name "*-unaligned.apk" \
+            -exec cp -v {} out_apk/ \;
+
+          shopt -s nullglob
+          APKS=("out_apk"/*.apk)
+          if [ ${#APKS[@]} -eq 0 ]; then
+            echo "Error: No APK found!"
+            find . -type f -name "*.apk"
+            exit 1
+          fi
 
           APKSIGNER="$ANDROID_SDK_ROOT/build-tools/33.0.1/apksigner"
-          for f in out_apk/*.apk; do
+          for f in "${APKS[@]}"; do
             if ! "$APKSIGNER" verify "$f" >/dev/null 2>&1; then
               "$APKSIGNER" sign --ks "$HOME/.android/debug.keystore" --ks-pass pass:android --key-pass pass:android \
                 --out "${f%.apk}-signed.apk" "$f"
