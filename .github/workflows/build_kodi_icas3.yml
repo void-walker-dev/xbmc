@@ -130,8 +130,13 @@ jobs:
           echo "=== .so size before strip ==="
           find build tools/android/packaging -type f -name "*.so" -exec ls -lh {} +
 
-          find build tools/android/packaging "$DEPENDS_PREFIX" -type f -name "*.so" \
-            -exec "$STRIP_BIN" --strip-unneeded {} +
+          find build tools/android/packaging -type f -name "*.so" -exec sh -c '
+            for f; do
+              if readelf -h "$f" 2>/dev/null | grep -q "AArch64"; then
+                "$0" --strip-unneeded "$f"
+              fi
+            done
+          ' "$STRIP_BIN" {} +
 
           echo "=== .so size after strip ==="
           find build tools/android/packaging -type f -name "*.so" -exec ls -lh {} +
