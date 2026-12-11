@@ -83,7 +83,7 @@ jobs:
           path: |
             /tmp/xbmc-tarballs
             /tmp/xbmc-depends
-          key: kodi-21.3-arm64-release-depends-${{ hashFiles('tools/depends/target/*/Makefile', 'tools/depends/native/*/Makefile', 'tools/depends/configure.ac') }}
+          key: kodi-21.3-arm64-release-addons-${{ inputs.build_binary_addons }}-v2-${{ hashFiles('tools/depends/target/*/Makefile', 'tools/depends/native/*/Makefile', 'tools/depends/configure.ac') }}
 
       - name: Bootstrap & build tools/depends (aarch64-linux-android)
         run: |
@@ -170,7 +170,8 @@ jobs:
           ls -lh out_apk/
           for f in out_apk/*.apk; do
             echo "=== Top entries inside $f ==="
-            unzip -lv "$f" | sort -k1 -nr | head -n 25
+            unzip -lv "$f" | sort -k1 -nr > /tmp/apk_contents.txt
+            head -n 25 /tmp/apk_contents.txt
           done
 
       - name: Upload Kodi APK artifact
