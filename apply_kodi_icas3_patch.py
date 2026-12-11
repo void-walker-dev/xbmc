@@ -189,16 +189,16 @@ def patch_android_touch(path: Path) -> None:
         "AndroidTouch.cpp: 添加 <algorithm> 与 <cstdlib>",
     )
 
-    old_coords = """  float x = AMotionEvent_getX(event, touchPointer);
-  float y = AMotionEvent_getY(event, touchPointer);
-  int64_t time = AMotionEvent_getEventTime(event);
+    coords_pattern = (
+        r"float x = AMotionEvent_getX\(event, touchPointer\);\s*"
+        r"float y = AMotionEvent_getY\(event, touchPointer\);\s*"
+        r"int64_t time = AMotionEvent_getEventTime\(event\);\s*"
+        r"// first update all touch pointers\s*"
+        r"for \(unsigned int pointer = 0; pointer < numPointers; pointer\+\+\)\s*"
+        r"CGenericTouchInputHandler::GetInstance\(\)\.UpdateTouchPointer\(pointer,\s*AMotionEvent_getX\(event,\s*pointer\),\s*AMotionEvent_getY\(event,\s*pointer\),\s*AMotionEvent_getEventTime\(event\)\);"
+    )
 
-  // first update all touch pointers
-  for (unsigned int pointer = 0; pointer < numPointers; pointer++)
-    CGenericTouchInputHandler::GetInstance().UpdateTouchPointer(pointer, AMotionEvent_getX(event, pointer), AMotionEvent_getY(event, pointer),
-                                                                AMotionEvent_getEventTime(event));"""
-
-    new_coords = """  float leftOffset = 0.0f;
+    new_coords = """float leftOffset = 0.0f;
   if (const char* envLeft = std::getenv("KODI_ICAS3_LEFT_INSET"))
     leftOffset = static_cast<float>(std::atoi(envLeft));
 
@@ -214,11 +214,12 @@ def patch_android_touch(path: Path) -> None:
                                                                 AMotionEvent_getEventTime(event));
   }"""
 
-    text = replace_exact_once(
+    text = replace_regex_once(
         text,
-        old_coords,
-        new_coords,
+        coords_pattern,
+        lambda m: new_coords,
         "AndroidTouch.cpp: 扣减 KODI_ICAS3_LEFT_INSET 触摸 X 偏移",
+        flags=re.DOTALL,
     )
 
     path.write_text(text, encoding="utf-8")
@@ -293,7 +294,31 @@ def patch_peripheral_bus_android(path: Path) -> None:
         print("[SKIP] PeripheralBusAndroid.cpp 已打过补丁，跳过")
         return
 
-    # 1. Allow InitializeProperties to fall back to InitializeVirtual when InputDevice == null
+    # 1. Allow InitializeProperties to continue when CXBMCApp::GetInputDevice(deviceId) is null
+    device_guard_pattern = (
+        r"const CJNIViewInputDevice device = CXBMCApp::GetInputDevice\(deviceId\);\s*"
+        r"if \(!device\)\s*\{\s*"
+        r"CLog::Log\(LOGWARNING,\s*\"CPeripheralBusAndroid: failed to get input device with ID \{\}\",\s*deviceId\);\s*"
+        r"return false;\s*\}\s*"
+        r"CPeripheralJoystick& joystick = static_cast<CPeripheralJoystick&>\(peripheral\);\s*"
+        r"if \(device\.getControllerNumber\(\) > 0\)"
+    )
+    device_guard_replacement = """const CJNIViewInputDevice device = CXBMCApp::GetInputDevice(deviceId);
+  if (!device)
+    CLog::Log(LOGINFO, "CPeripheralBusAndroid: using virtual input device fallback for ID {}", deviceId);
+
+  CPeripheralJoystick& joystick = static_cast<CPeripheralJoystick&>(peripheral);
+  if (device && device.getControllerNumber() > 0)"""
+
+    text = replace_regex_once(
+        text,
+        device_guard_pattern,
+        lambda m: device_guard_replacement,
+        "PeripheralBusAndroid.cpp: InitializeProperties 允许空 InputDevice",
+        flags=re.DOTALL,
+    )
+
+    # 2. Fall back to InitializeVirtual when InputDevice == null
     old_init = """  // prepare the joystick state
   CAndroidJoystickState state;
   if (!state.Initialize(device))
@@ -310,7 +335,7 @@ def patch_peripheral_bus_android(path: Path) -> None:
         "PeripheralBusAndroid.cpp: InitializeProperties 支持虚拟设备回退",
     )
 
-    # 2. Lazily register virtual device in OnInputDeviceEvent when deviceId is missing & GetInputDevice is null
+    # 3. Lazily register virtual device in OnInputDeviceEvent when deviceId is missing & GetInputDevice is null
     old_event = """  // find the matching joystick state
   auto joystickState = m_joystickStates.find(deviceId);
   if (joystickState == m_joystickStates.end())
