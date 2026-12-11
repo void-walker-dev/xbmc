@@ -158,10 +158,16 @@ def patch_main_java(path: Path) -> None:
     if "activateIcas3Gamepad()" not in text:
         text = replace_regex_once(
             text,
-            r"(^[ \t]*@Override\s*\r?\n[ \t]*public void onCreate\(Bundle savedInstanceState\)\s*\{\s*\r?\n[ \t]*super\.onCreate\(savedInstanceState\);)",
-            lambda m: ICAS3_WAKEUP_METHOD + m.group(1) + "\n" + ICAS3_WAKEUP_CALL,
-            "Main.java.in: 注入 ICAS3 手柄自动激活 (onCreate)",
+            r"(^[ \t]*(?:@Override\s*\r?\n[ \t]*)?(?:public|protected)\s+void\s+onCreate\s*\(\s*Bundle\s+\w+\s*\))",
+            lambda m: ICAS3_WAKEUP_METHOD + m.group(1),
+            "Main.java.in: 添加 activateIcas3Gamepad 方法",
             flags=re.MULTILINE,
+        )
+        text = replace_exact_once(
+            text,
+            "super.onCreate(savedInstanceState);",
+            "super.onCreate(savedInstanceState);\n" + ICAS3_WAKEUP_CALL,
+            "Main.java.in: 在 onCreate 中调用 activateIcas3Gamepad",
         )
     else:
         print("[SKIP] Main.java.in: 已包含 activateIcas3Gamepad()")
