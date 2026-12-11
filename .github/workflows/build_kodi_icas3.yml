@@ -120,10 +120,21 @@ jobs:
               -dname "CN=Android Debug,O=Android,C=US"
           fi
 
-          STRIP_BIN="$ANDROID_SDK_ROOT/ndk/$NDK_VERSION/toolchains/llvm/prebuilt/linux-x86_64/bin/aarch64-linux-android-strip"
-          if [ -x "$STRIP_BIN" ]; then
-            find build tools/android/packaging -type f -name "*.so" -exec "$STRIP_BIN" --strip-unneeded {} +
+          STRIP_BIN="$(find "$ANDROID_SDK_ROOT/ndk/$NDK_VERSION" -type f \( -name "aarch64-linux-android-strip" -o -name "llvm-strip" \) | head -n 1)"
+          if [ -z "$STRIP_BIN" ] || [ ! -x "$STRIP_BIN" ]; then
+            echo "Error: strip binary not found under $ANDROID_SDK_ROOT/ndk/$NDK_VERSION"
+            exit 1
           fi
+          echo "Using strip binary: $STRIP_BIN"
+
+          echo "=== .so size before strip ==="
+          find build tools/android/packaging -type f -name "*.so" -exec ls -lh {} +
+
+          find build tools/android/packaging "$DEPENDS_PREFIX" -type f -name "*.so" \
+            -exec "$STRIP_BIN" --strip-unneeded {} +
+
+          echo "=== .so size after strip ==="
+          find build tools/android/packaging -type f -name "*.so" -exec ls -lh {} +
 
           cd build
           make apk
@@ -150,7 +161,12 @@ jobs:
               rm -f "$f"
             fi
           done
+
           ls -lh out_apk/
+          for f in out_apk/*.apk; do
+            echo "=== Top entries inside $f ==="
+            unzip -lv "$f" | sort -k1 -nr | head -n 25
+          done
 
       - name: Upload Kodi APK artifact
         uses: actions/upload-artifact@v4
